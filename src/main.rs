@@ -198,7 +198,7 @@ impl GameState {
     }
     
     fn render_horizontal_fov_with_fade(&self, pos: &Position, fov: &FOV) {
-        let fade_distance = 40.0; // Distance over which to fade
+        let fade_distance = 80.0; // Distance over which to fade
         let fov_center = pos.y;
         let fov_half_range = fov.range / 2.0;
         
@@ -211,7 +211,7 @@ impl GameState {
         );
         
         // Draw fade gradients on top and bottom edges
-        let gradient_steps = 20;
+        let gradient_steps = 30;
         for i in 0..gradient_steps {
             let progress = i as f32 / gradient_steps as f32;
             let fade_alpha = 0.3 * (1.0 - progress); // Fade from FOV alpha to 0
@@ -240,7 +240,7 @@ impl GameState {
     }
     
     fn render_vertical_fov_with_fade(&self, pos: &Position, fov: &FOV) {
-        let fade_distance = 40.0; // Distance over which to fade
+        let fade_distance = 80.0; // Distance over which to fade
         let fov_center = pos.x;
         let fov_half_range = fov.range / 2.0;
         
@@ -253,7 +253,7 @@ impl GameState {
         );
         
         // Draw fade gradients on left and right edges
-        let gradient_steps = 20;
+        let gradient_steps = 30;
         for i in 0..gradient_steps {
             let progress = i as f32 / gradient_steps as f32;
             let fade_alpha = 0.3 * (1.0 - progress); // Fade from FOV alpha to 0
