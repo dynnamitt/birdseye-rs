@@ -50,6 +50,18 @@ struct StaticEntity {
     entity_type: EntityType,
 }
 
+#[derive(Clone, Copy)]
+struct Collider {
+    width: f32,
+    height: f32,
+}
+
+#[derive(Clone, Copy, Default)]
+struct CollisionState {
+    colliding_entities: [Option<hecs::Entity>; 4], // Store up to 4 colliding entities
+    collision_count: usize,
+}
+
 struct GameState {
     world: World,
     bird_entity: hecs::Entity,
@@ -71,6 +83,8 @@ impl GameState {
                 frame_duration: 0.3,
                 is_moving: false,
             },
+            Collider { width: 30.0, height: 30.0 },
+            CollisionState::default(),
             Bird,
         ));
 
@@ -78,21 +92,25 @@ impl GameState {
         world.spawn((
             Position { x: 200.0, y: 200.0 },
             StaticEntity { entity_type: EntityType::Rock },
+            Collider { width: 30.0, height: 30.0 },
         ));
         
         world.spawn((
             Position { x: 600.0, y: 400.0 },
             StaticEntity { entity_type: EntityType::Tree },
+            Collider { width: 40.0, height: 40.0 },
         ));
         
         world.spawn((
             Position { x: 300.0, y: 500.0 },
             StaticEntity { entity_type: EntityType::Rock },
+            Collider { width: 30.0, height: 30.0 },
         ));
         
         world.spawn((
             Position { x: 700.0, y: 150.0 },
             StaticEntity { entity_type: EntityType::Tree },
+            Collider { width: 40.0, height: 40.0 },
         ));
 
         // Initialize noise shader
@@ -105,6 +123,7 @@ impl GameState {
         self.update_bird_movement();
         self.update_fov_direction();
         self.update_animations(dt);
+        self.update_collisions();
     }
 
     fn update_bird_movement(&mut self) {
@@ -164,6 +183,47 @@ impl GameState {
                 anim.frame = (anim.frame + 1) % 2; // 2 frames for both idle and moving
             }
         }
+    }
+
+    fn update_collisions(&mut self) {
+        // Get bird position and collider
+        if let Ok(mut bird_query) = self.world.query_one::<(&Position, &Collider, &mut CollisionState)>(self.bird_entity) {
+            let (bird_pos, bird_collider, mut collision_state) = bird_query.get().unwrap();
+            
+            // Reset collision state
+            collision_state.colliding_entities = [None; 4];
+            collision_state.collision_count = 0;
+            
+            // Check collisions with all other entities
+            for (entity_id, (pos, collider)) in self.world.query::<(&Position, &Collider)>().iter() {
+                // Skip checking collision with itself
+                if entity_id == self.bird_entity {
+                    continue;
+                }
+                
+                // Check AABB collision
+                if self.check_collision(bird_pos, bird_collider, pos, collider) {
+                    if collision_state.collision_count < 4 {
+                        collision_state.colliding_entities[collision_state.collision_count] = Some(entity_id);
+                        collision_state.collision_count += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    fn check_collision(&self, pos1: &Position, col1: &Collider, pos2: &Position, col2: &Collider) -> bool {
+        let left1 = pos1.x - col1.width / 2.0;
+        let right1 = pos1.x + col1.width / 2.0;
+        let top1 = pos1.y - col1.height / 2.0;
+        let bottom1 = pos1.y + col1.height / 2.0;
+        
+        let left2 = pos2.x - col2.width / 2.0;
+        let right2 = pos2.x + col2.width / 2.0;
+        let top2 = pos2.y - col2.height / 2.0;
+        let bottom2 = pos2.y + col2.height / 2.0;
+        
+        !(left1 >= right2 || right1 <= left2 || top1 >= bottom2 || bottom1 <= top2)
     }
 
     fn render(&self) {
@@ -282,12 +342,12 @@ impl GameState {
     }
 
     fn render_static_entities(&self) {
-        // Get bird position and FOV for visibility calculations
-        if let Ok(mut bird_query) = self.world.query_one::<(&Position, &FOV)>(self.bird_entity) {
-            let (bird_pos, bird_fov) = bird_query.get().unwrap();
+        // Get bird position, FOV, and collision state for rendering
+        if let Ok(mut bird_query) = self.world.query_one::<(&Position, &FOV, &CollisionState)>(self.bird_entity) {
+            let (bird_pos, bird_fov, collision_state) = bird_query.get().unwrap();
             
-            for (_id, (pos, entity)) in self.world.query::<(&Position, &StaticEntity)>().iter() {
-                let base_color = match entity.entity_type {
+            for (entity_id, (pos, entity)) in self.world.query::<(&Position, &StaticEntity)>().iter() {
+                let mut base_color = match entity.entity_type {
                     EntityType::Rock => GRAY,
                     EntityType::Tree => GREEN,
                 };
@@ -296,6 +356,16 @@ impl GameState {
                     EntityType::Rock => 30.0,
                     EntityType::Tree => 40.0,
                 };
+                
+                // Check if this entity is colliding with the bird
+                let is_colliding = collision_state.colliding_entities[..collision_state.collision_count]
+                    .iter()
+                    .any(|&colliding_entity| colliding_entity == Some(entity_id));
+                
+                // Change color if colliding
+                if is_colliding {
+                    base_color = RED; // Highlight colliding entities in red
+                }
                 
                 // Calculate visibility based on FOV
                 let visibility = self.calculate_entity_visibility(pos, bird_pos, bird_fov, size);
@@ -382,13 +452,37 @@ impl GameState {
     }
 
     fn render_ui(&self) {
-        if let Ok(mut query) = self.world.query_one::<&FOV>(self.bird_entity) {
-            let fov = query.get().unwrap();
+        if let Ok(mut query) = self.world.query_one::<(&FOV, &CollisionState)>(self.bird_entity) {
+            let (fov, collision_state) = query.get().unwrap();
+            
             let fov_text = match fov.direction {
                 FOVDirection::Horizontal => "FOV: Horizontal",
                 FOVDirection::Vertical => "FOV: Vertical",
             };
             draw_text(fov_text, 10.0, 30.0, 20.0, WHITE);
+            
+            // Display collision information
+            if collision_state.collision_count > 0 {
+                draw_text(&format!("Collisions: {}", collision_state.collision_count), 10.0, 55.0, 20.0, RED);
+                
+                // Show which entities we're colliding with
+                let mut y_offset = 80.0;
+                for i in 0..collision_state.collision_count {
+                    if let Some(entity_id) = collision_state.colliding_entities[i] {
+                        if let Ok(mut entity_query) = self.world.query_one::<&StaticEntity>(entity_id) {
+                            let static_entity = entity_query.get().unwrap();
+                            let entity_name = match static_entity.entity_type {
+                                EntityType::Rock => "Rock",
+                                EntityType::Tree => "Tree",
+                            };
+                            draw_text(&format!("- {}", entity_name), 15.0, y_offset, 16.0, YELLOW);
+                            y_offset += 20.0;
+                        }
+                    }
+                }
+            } else {
+                draw_text("No Collisions", 10.0, 55.0, 20.0, GREEN);
+            }
         }
         
         draw_text("Use WASD or Arrow Keys to move", 10.0, screen_height() - 20.0, 16.0, WHITE);
