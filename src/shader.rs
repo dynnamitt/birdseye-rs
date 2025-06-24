@@ -120,6 +120,36 @@ float fractalNoise(vec2 st) {
     return value;
 }
 
+// Wind effect for grass movement
+float windEffect(vec2 st) {
+    // Create wind waves with different frequencies
+    float wind1 = sin(st.x * 0.02 + time * 2.0) * 0.5;
+    float wind2 = sin(st.x * 0.05 + time * 1.5 + 1.5) * 0.3;
+    float wind3 = sin(st.x * 0.08 + time * 3.0 + 3.0) * 0.2;
+    
+    // Combine wind layers
+    return wind1 + wind2 + wind3;
+}
+
+// Grass blade pattern
+float grassPattern(vec2 st) {
+    // Create vertical grass blade strokes
+    vec2 grassSt = st;
+    grassSt.x *= 0.1; // Make grass blades thin
+    
+    // Add wind displacement to Y coordinate
+    float windDisplacement = windEffect(st) * 0.3;
+    grassSt.y += windDisplacement;
+    
+    // Create grass blade noise
+    float grass = fractalNoise(grassSt * vec2(50.0, 20.0));
+    
+    // Add some random patches of denser grass
+    float patches = fractalNoise(st * 0.05) * 0.3;
+    
+    return grass + patches;
+}
+
 // Function to create random pixel changes
 float pixelFlicker(vec2 coord) {
     // Create a time-based seed that changes more frequently
@@ -138,27 +168,33 @@ float pixelFlicker(vec2 coord) {
 void main() {
     vec2 st = gl_FragCoord.xy / resolution.xy;
     
-    // Convert screen coordinates to world coordinates for noise calculation
+    // Convert screen coordinates to world coordinates
     vec2 worldPos = st * resolution;
     
-    // Base noise with multiple scales for more complexity
-    float noiseValue = fractalNoise(worldPos * 0.005);
-    float fineNoise = fractalNoise(worldPos * 0.02) * 0.3;
+    // Generate grass pattern with wind effect
+    float grassValue = grassPattern(worldPos);
     
-    // Add pixel flickering
-    float flicker = pixelFlicker(gl_FragCoord.xy);
+    // Add some subtle flickering for movement
+    float flicker = pixelFlicker(gl_FragCoord.xy) * 0.1;
     
-    // Combine all noise sources
-    float finalNoise = noiseValue + fineNoise + flicker;
+    // Combine grass pattern with flicker
+    float finalGrass = grassValue + flicker;
     
-    // Create high-contrast monochrome noise
-    float grayValue = 0.5 + finalNoise * 1.5;
-    grayValue = clamp(grayValue, 0.0, 1.0);
+    // Create yellow grass colors
+    float intensity = 0.4 + finalGrass * 0.6;
+    intensity = clamp(intensity, 0.2, 1.0);
     
-    // Pure monochrome - same value for R, G, B
-    vec3 color = vec3(grayValue);
+    // Yellow-green grass color palette
+    vec3 darkGrass = vec3(0.3, 0.4, 0.1);   // Dark green-yellow
+    vec3 lightGrass = vec3(0.9, 0.8, 0.2);  // Bright yellow
     
-    // Higher alpha for more visible effect
-    gl_FragColor = vec4(color, 0.7);
+    // Mix between dark and light grass based on intensity
+    vec3 grassColor = mix(darkGrass, lightGrass, intensity);
+    
+    // Add wind-based color variation
+    float windIntensity = abs(windEffect(worldPos)) * 0.3;
+    grassColor += vec3(windIntensity * 0.2, windIntensity * 0.3, 0.0);
+    
+    gl_FragColor = vec4(grassColor, 0.8);
 }
 "#;
