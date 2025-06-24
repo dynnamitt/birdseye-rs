@@ -108,14 +108,13 @@ float noise(vec2 st) {
 // Fractal noise with time-based animation
 float fractalNoise(vec2 st) {
     float value = 0.0;
-    float amplitude = 0.5;
-    float frequency = 0.0;
+    float amplitude = 1.0;
     
-    // Add multiple octaves of noise
-    for (int i = 0; i < 3; i++) {
-        value += amplitude * noise(st + time * 0.1);
-        st *= 2.0;
-        amplitude *= 0.5;
+    // Add multiple octaves of noise with higher contrast
+    for (int i = 0; i < 5; i++) {
+        value += amplitude * noise(st + time * 0.2 + float(i) * 0.5);
+        st *= 2.5;
+        amplitude *= 0.4;
     }
     
     return value;
@@ -123,17 +122,17 @@ float fractalNoise(vec2 st) {
 
 // Function to create random pixel changes
 float pixelFlicker(vec2 coord) {
-    // Create a time-based seed that changes slowly
-    float timeStep = floor(time * 10.0) * 0.1;
-    vec2 pixelSeed = coord * 100.0 + timeStep;
+    // Create a time-based seed that changes more frequently
+    float timeStep = floor(time * 30.0) * 0.033;
+    vec2 pixelSeed = coord * 50.0 + timeStep;
     
-    // Only 1% of pixels should flicker
-    if (random(pixelSeed) > 0.01) {
+    // Increase flicker rate to 5% of pixels
+    if (random(pixelSeed) > 0.05) {
         return 0.0;
     }
     
-    // Generate random intensity change for flickering pixels
-    return (random(pixelSeed + 0.5) - 0.5) * 0.4;
+    // Generate stronger random intensity changes
+    return (random(pixelSeed + 0.7) - 0.5) * 1.2;
 }
 
 void main() {
@@ -142,22 +141,24 @@ void main() {
     // Convert screen coordinates to world coordinates for noise calculation
     vec2 worldPos = st * resolution;
     
-    // Base noise
-    float noiseValue = fractalNoise(worldPos * 0.01);
+    // Base noise with multiple scales for more complexity
+    float noiseValue = fractalNoise(worldPos * 0.005);
+    float fineNoise = fractalNoise(worldPos * 0.02) * 0.3;
     
     // Add pixel flickering
     float flicker = pixelFlicker(gl_FragCoord.xy);
     
-    // Combine noise and flicker
-    float finalNoise = noiseValue + flicker;
+    // Combine all noise sources
+    float finalNoise = noiseValue + fineNoise + flicker;
     
-    // Create gray noise with some variation
-    float grayValue = 0.4 + finalNoise * noise_intensity;
-    grayValue = clamp(grayValue, 0.2, 0.7);
+    // Create high-contrast monochrome noise
+    float grayValue = 0.5 + finalNoise * 1.5;
+    grayValue = clamp(grayValue, 0.0, 1.0);
     
-    // Add some blue tint to match the original FOV color
-    vec3 color = vec3(grayValue * 0.8, grayValue * 0.8, grayValue * 1.2);
+    // Pure monochrome - same value for R, G, B
+    vec3 color = vec3(grayValue);
     
-    gl_FragColor = vec4(color, 0.4);
+    // Higher alpha for more visible effect
+    gl_FragColor = vec4(color, 0.7);
 }
 "#;
