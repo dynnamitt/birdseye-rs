@@ -211,7 +211,7 @@ impl GameState {
         );
         
         // Draw fade gradients on top and bottom edges
-        let gradient_steps = 30;
+        let gradient_steps = 8;
         for i in 0..gradient_steps {
             let progress = i as f32 / gradient_steps as f32;
             let fade_alpha = 0.3 * (1.0 - progress); // Fade from FOV alpha to 0
@@ -253,7 +253,7 @@ impl GameState {
         );
         
         // Draw fade gradients on left and right edges
-        let gradient_steps = 30;
+        let gradient_steps = 8;
         for i in 0..gradient_steps {
             let progress = i as f32 / gradient_steps as f32;
             let fade_alpha = 0.3 * (1.0 - progress); // Fade from FOV alpha to 0
