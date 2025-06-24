@@ -431,23 +431,40 @@ impl GameState {
     }
 
     fn render_bird(&self) {
-        if let Ok(mut query) = self.world.query_one::<(&Position, &AnimationState)>(self.bird_entity) {
-            let (pos, anim) = query.get().unwrap();
-            // Simple colored box animation - alternate between two shades
-            let base_color = YELLOW;
-            let alt_color = ORANGE;
+        if let Ok(mut query) = self.world.query_one::<(&Position, &FOV)>(self.bird_entity) {
+            let (pos, fov) = query.get().unwrap();
             
-            let color = if anim.is_moving {
-                if anim.frame == 0 { base_color } else { alt_color }
-            } else {
-                if anim.frame == 0 { base_color } else { Color::new(base_color.r * 0.8, base_color.g * 0.8, base_color.b * 0.8, base_color.a) }
-            };
+            // Draw bird body as solid yellow rectangle
+            draw_rectangle(pos.x - 15.0, pos.y - 15.0, 30.0, 30.0, YELLOW);
             
-            draw_rectangle(pos.x - 15.0, pos.y - 15.0, 30.0, 30.0, color);
+            // Draw eyes based on FOV direction
+            let eye_size = 4.0;
+            let eye_color = BLACK;
             
-            // Draw a simple direction indicator
-            let indicator_color = RED;
-            draw_circle(pos.x, pos.y, 5.0, indicator_color);
+            match fov.direction {
+                FOVDirection::Horizontal => {
+                    // Moving left/right - eyes on top and bottom
+                    let eye_offset_y = 8.0;
+                    let eye_x = pos.x;
+                    
+                    // Top eye
+                    draw_circle(eye_x, pos.y - eye_offset_y, eye_size, eye_color);
+                    
+                    // Bottom eye
+                    draw_circle(eye_x, pos.y + eye_offset_y, eye_size, eye_color);
+                }
+                FOVDirection::Vertical => {
+                    // Moving up/down - eyes on left and right sides
+                    let eye_offset_x = 8.0;
+                    let eye_y = pos.y;
+                    
+                    // Left eye
+                    draw_circle(pos.x - eye_offset_x, eye_y, eye_size, eye_color);
+                    
+                    // Right eye
+                    draw_circle(pos.x + eye_offset_x, eye_y, eye_size, eye_color);
+                }
+            }
         }
     }
 
