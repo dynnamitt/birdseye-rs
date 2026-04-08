@@ -1,5 +1,7 @@
 # Birdseye
 
+[![Play in browser](https://img.shields.io/badge/Play_in_browser-WASM-00ffcc)](https://dynnamitt.github.io/birdseye-rs/)
+
 A game built with [hecs](https://crates.io/crates/hecs) + [macroquad](https://crates.io/crates/macroquad) in Rust. Control a bird with a directional Field of View, navigating a dark world where your FOV beam reveals entities and hidden objects pulse with radar pings.
 
 ![Screenshot](screenshot.png)

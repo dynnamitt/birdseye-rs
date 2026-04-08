@@ -34,6 +34,7 @@ const PING_ALPHA_MAX: f32 = 0.9;
 
 // Screen
 const SCREEN_MARGIN: f32 = 20.0;
+#[cfg(not(target_arch = "wasm32"))]
 const WINDOW_SCALE: f32 = 0.8;
 
 // Static entity spawn data: (x, y, entity_type, ping_timer_offset)
@@ -490,7 +491,7 @@ impl GameState {
 fn window_conf() -> Conf {
     Conf {
         window_title: "Birdseye ECS Game".to_owned(),
-        fullscreen: true,
+        fullscreen: cfg!(not(target_arch = "wasm32")),
         ..Default::default()
     }
 }
@@ -498,14 +499,21 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     next_frame().await;
-    let monitor_w = screen_width();
-    let monitor_h = screen_height();
 
-    set_fullscreen(false);
-    next_frame().await;
-    let (target_w, target_h) = (monitor_w * WINDOW_SCALE, monitor_h * WINDOW_SCALE);
-    request_new_screen_size(target_w, target_h);
-    next_frame().await;
+    #[cfg(not(target_arch = "wasm32"))]
+    let (target_w, target_h) = {
+        let monitor_w = screen_width();
+        let monitor_h = screen_height();
+        set_fullscreen(false);
+        next_frame().await;
+        let dims = (monitor_w * WINDOW_SCALE, monitor_h * WINDOW_SCALE);
+        request_new_screen_size(dims.0, dims.1);
+        next_frame().await;
+        dims
+    };
+
+    #[cfg(target_arch = "wasm32")]
+    let (target_w, target_h) = (screen_width(), screen_height());
 
     let mut game_state = GameState::new(target_w, target_h).await;
 
