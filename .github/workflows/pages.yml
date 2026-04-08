@@ -31,7 +31,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         working-directory: src
         run: |
-          if ! git merge-base --is-ancestor ${{ github.sha }} origin/main; then
+          if ! git merge-base --is-ancestor ${{ github.sha }} origin/master; then
             echo "::error::Tag is not on main branch — skipping deploy"
             exit 1
           fi
@@ -39,7 +39,7 @@ jobs:
       - name: Checkout main templates
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: master
           path: templates
           sparse-checkout: |
             web/root-index.html
