@@ -70,7 +70,7 @@ void main() {
 "#;
 
 const FRAGMENT_SHADER: &str = r#"#version 100
-precision mediump float;
+precision highp float;
 
 varying vec2 uv;
 varying vec2 screen_pos;
@@ -105,96 +105,45 @@ float noise(vec2 st) {
            (d - b) * u.x * u.y;
 }
 
-// Fractal noise with time-based animation
-float fractalNoise(vec2 st) {
+// Fractional Brownian motion — 5 octaves
+float fbm(vec2 st) {
     float value = 0.0;
-    float amplitude = 1.0;
-    
-    // Add multiple octaves of noise with higher contrast
+    float amplitude = 0.5;
+
     for (int i = 0; i < 5; i++) {
-        value += amplitude * noise(st + time * 0.2 + float(i) * 0.5);
-        st *= 2.5;
-        amplitude *= 0.4;
+        value += amplitude * noise(st);
+        st *= 2.0;
+        amplitude *= 0.5;
     }
-    
+
     return value;
 }
 
-// Wind effect for grass movement
-float windEffect(vec2 st) {
-    // Create wind waves with different frequencies
-    float wind1 = sin(st.x * 0.02 + time * 2.0) * 0.5;
-    float wind2 = sin(st.x * 0.05 + time * 1.5 + 1.5) * 0.3;
-    float wind3 = sin(st.x * 0.08 + time * 3.0 + 3.0) * 0.2;
-    
-    // Combine wind layers
-    return wind1 + wind2 + wind3;
-}
-
-// Grass blade pattern
-float grassPattern(vec2 st) {
-    // Create vertical grass blade strokes
-    vec2 grassSt = st;
-    grassSt.x *= 0.1; // Make grass blades thin
-    
-    // Add wind displacement to Y coordinate
-    float windDisplacement = windEffect(st) * 0.3;
-    grassSt.y += windDisplacement;
-    
-    // Create grass blade noise
-    float grass = fractalNoise(grassSt * vec2(50.0, 20.0));
-    
-    // Add some random patches of denser grass
-    float patches = fractalNoise(st * 0.05) * 0.3;
-    
-    return grass + patches;
-}
-
-// Function to create random pixel changes
-float pixelFlicker(vec2 coord) {
-    // Create a time-based seed that changes more frequently
-    float timeStep = floor(time * 30.0) * 0.033;
-    vec2 pixelSeed = coord * 50.0 + timeStep;
-    
-    // Increase flicker rate to 5% of pixels
-    if (random(pixelSeed) > 0.05) {
-        return 0.0;
-    }
-    
-    // Generate stronger random intensity changes
-    return (random(pixelSeed + 0.7) - 0.5) * 1.2;
-}
-
 void main() {
-    vec2 st = gl_FragCoord.xy / resolution.xy;
-    
-    // Convert screen coordinates to world coordinates
-    vec2 worldPos = st * resolution;
-    
-    // Generate grass pattern with wind effect
-    float grassValue = grassPattern(worldPos);
-    
-    // Add some subtle flickering for movement
-    float flicker = pixelFlicker(gl_FragCoord.xy) * 0.1;
-    
-    // Combine grass pattern with flicker
-    float finalGrass = grassValue + flicker;
-    
-    // Create yellow grass colors
-    float intensity = 0.4 + finalGrass * 0.6;
-    intensity = clamp(intensity, 0.2, 1.0);
-    
-    // Yellow-green grass color palette
-    vec3 darkGrass = vec3(0.3, 0.4, 0.1);   // Dark green-yellow
-    vec3 lightGrass = vec3(0.9, 0.8, 0.2);  // Bright yellow
-    
-    // Mix between dark and light grass based on intensity
-    vec3 grassColor = mix(darkGrass, lightGrass, intensity);
-    
-    // Add wind-based color variation
-    float windIntensity = abs(windEffect(worldPos)) * 0.3;
-    grassColor += vec3(windIntensity * 0.2, windIntensity * 0.3, 0.0);
-    
-    gl_FragColor = vec4(grassColor, 0.8);
+    vec2 st = floor(gl_FragCoord.xy / 8.0) * 8.0 * 0.005;
+
+    float t = time * 0.15;
+
+    // Domain warping — layer 1
+    vec2 q = vec2(
+        fbm(st + vec2(0.0, 0.0) + t),
+        fbm(st + vec2(5.2, 1.3) + t * 0.8)
+    );
+
+    // Domain warping — layer 2
+    vec2 r = vec2(
+        fbm(st + 4.0 * q + vec2(1.7, 9.2) + t * 0.5),
+        fbm(st + 4.0 * q + vec2(8.3, 2.8) + t * 0.7)
+    );
+
+    // Final warped noise value
+    float f = fbm(st + 4.0 * r);
+
+    // Green fog palette — three-stage mix
+    vec3 col = mix(vec3(0.05, 0.15, 0.05), vec3(0.1, 0.35, 0.1), clamp(f * f * 4.0, 0.0, 1.0));
+    col = mix(col, vec3(0.15, 0.45, 0.12), clamp(length(q), 0.0, 1.0));
+    col = mix(col, vec3(0.2, 0.5, 0.15), clamp(length(r.x), 0.0, 1.0));
+
+    gl_FragColor = vec4(col, 0.85);
 }
 "#;
