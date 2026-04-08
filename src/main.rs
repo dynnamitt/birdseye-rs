@@ -14,9 +14,9 @@ const BIRD_EYE_OFFSET: f32 = 8.0;
 
 // FOV
 const FOV_RANGE: f32 = 150.0;
-const FOV_FADE_DISTANCE: f32 = 80.0;
-const FOV_GRADIENT_STEPS: usize = 8;
-const FOV_FADE_BASE_ALPHA: f32 = 0.3;
+const FOV_FADE_DISTANCE: f32 = 90.0;
+const FOV_GRADIENT_STEPS: usize = 3;
+const FOV_FADE_BASE_ALPHA: f32 = 0.9;
 const FOV_FADE_COLOR: (f32, f32, f32) = (0.1, 0.1, 0.2);
 
 // Animation
