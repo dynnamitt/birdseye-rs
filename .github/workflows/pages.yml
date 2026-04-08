@@ -73,8 +73,13 @@ jobs:
       - name: Deploy version
         run: |
           VERSION="${{ steps.version.outputs.tag }}"
+          echo "=== WASM build output ==="
+          ls -la src/target/wasm/
+          echo "=== Copying to gh-pages/${VERSION} ==="
           mkdir -p gh-pages/${VERSION}
-          cp -r src/target/wasm/* gh-pages/${VERSION}/
+          cp -rv src/target/wasm/* gh-pages/${VERSION}/
+          echo "=== gh-pages directory ==="
+          ls -laR gh-pages/
           cd gh-pages
           LATEST=$(ls -d v* 2>/dev/null | sort -V | tail -1)
           sed "s|__VERSION__|${LATEST}|g" ../templates/web/root-index.html > index.html
@@ -83,9 +88,13 @@ jobs:
             ITEMS="${ITEMS}      <li><a href=\"${d}/\">${d}</a></li>\n"
           done
           sed "s|__VERSION_LIST__|${ITEMS}|g" ../templates/web/history.html > history.html
+          echo "=== git status ==="
+          git status
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .
+          echo "=== git status after add ==="
+          git status
           git commit -m "deploy ${VERSION}"
           git push
 
